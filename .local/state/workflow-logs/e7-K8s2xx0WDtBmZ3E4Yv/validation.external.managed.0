@@ -1,0 +1,32 @@
+VERDICT: REJECTED
+The changes are not safe to merge because they introduce a backend bootstrap failure on fresh databases.
+
+Critical findings:
+- `api/public/index.php` removed `crm_withdrawals` table creation in `migrate()`, but the seed block still prepares/inserts into `crm_withdrawals` (`$insWdraw` and execute path for “In Progress” leads). On a fresh DB (when `crm_offices` is empty), this will throw a PDO exception (`no such table: crm_withdrawals`) and break initialization/startup.
+- UI/tab removals in `SuperAdminPanel`, `OfficeManagerPanel`, and `AgentPanel` are generally aligned with the task, and route removal for `/admin/withdrawals` is present, but the migration/seed inconsistency is blocking.
+
+Security:
+- None observed relevant to this task.
+
+Next actions:
+1) Make backend schema/seed consistent: either remove all seeding references to `crm_withdrawals` or keep table creation until all seed logic is removed.
+2) Run a clean-start validation against an empty DB to verify migrate+seed completes without exceptions.
+3) (Non-blocking cleanup) Remove now-unused withdrawals client API/helpers/components to avoid dead paths and future confusion.
+
+VERDICT: REJECTED
+VERDICT: REJECTED
+The changes are not safe to merge because they introduce a backend bootstrap failure on fresh databases.
+
+Critical findings:
+- `api/public/index.php` removed `crm_withdrawals` table creation in `migrate()`, but the seed block still prepares/inserts into `crm_withdrawals` (`$insWdraw` and execute path for “In Progress” leads). On a fresh DB (when `crm_offices` is empty), this will throw a PDO exception (`no such table: crm_withdrawals`) and break initialization/startup.
+- UI/tab removals in `SuperAdminPanel`, `OfficeManagerPanel`, and `AgentPanel` are generally aligned with the task, and route removal for `/admin/withdrawals` is present, but the migration/seed inconsistency is blocking.
+
+Security:
+- None observed relevant to this task.
+
+Next actions:
+1) Make backend schema/seed consistent: either remove all seeding references to `crm_withdrawals` or keep table creation until all seed logic is removed.
+2) Run a clean-start validation against an empty DB to verify migrate+seed completes without exceptions.
+3) (Non-blocking cleanup) Remove now-unused withdrawals client API/helpers/components to avoid dead paths and future confusion.
+
+VERDICT: REJECTED

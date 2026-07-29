@@ -1,0 +1,164 @@
+CRM Hierarchy Audit
+The core finding: the entire CRM is stubbed
+The React SPA frontend (Chain-IQ) expects a fully working hierarchy — offices, teams, leads, assignments, role-scoped views — but the PHP backend returns empty arrays for every single CRM endpoint. The frontend has all the UI for it (office_id, team_id, agent_id, assign, transfer, reassign, stage, funnel, grandrx_impersonate_lead…) but none of it connects to real data.
+
+1. Database — what's missing
+The only staff table is rx_admin_users with columns: id, name, email, role, password_hash, active, created_at.
+No office_id, no team_id. A user can have role office_manager but isn't linked to any office. Same for team_leader — no team FK. Result: the hierarchy exists on paper but is completely disconnected.
+Tables that need to be built:
+Table
+Purpose
+offices
+id, name, country, manager_id → staff, active
+teams
+id, name, office_id → offices, leader_id → staff, active
+rx_admin_users.office_id + .team_id
+FK to place staff in hierarchy
+leads
+Core CRM entity: profile, status, stage, funnel, country, source, affiliate
+lead_assignments
+lead_id, agent_id, assigned_at, assigned_by, unassigned_at
+lead_status_history
+Audit trail: who changed lead status, when
+lead_notes
+Per-lead notes by agents/TLs
+
+
+2. API — every CRM endpoint is a stub
+/admin/offices → [] (no CRUD, no manager assignment)
+/admin/teams → [] (no CRUD, no leader assignment)
+/admin/leads → [] (no leads exist)
+/admin/leads/search → []
+/admin/users → [] (CRM clients don't exist)
+/admin/transactions → []
+/admin/withdrawals → []
+/admin/deposit-requests → []
+/admin/kyc → []
+/admin/notifications → []
+
+3. Role enforcement — completely absent
+auth_admin() only checks "is there a valid session token." It doesn't filter data by role. Right now:
+An Agent can call /admin/staff and create/delete other staff members — the DB allows it
+An Office Manager can see leads from other offices (when leads exist)
+A Team Leader can see every team's agents
+No endpoint returns role-scoped data
+What each role should see vs what they actually can access:
+Role
+Should see
+Currently sees
+Super Admin
+Everything
+Everything ✓
+Office Manager
+Only their office's teams, agents, leads
+Everything
+Team Leader
+Only their team's agents and assigned leads
+Everything
+Agent
+Only their own leads
+Everything
+
+
+4. Lead distribution — no mechanism exists
+Nothing exists for:
+Manual assignment: clicking "Assign to agent X" on a lead
+Bulk distribution: taking 50 unassigned leads and splitting them across a team
+Auto round-robin: when a new lead comes in, assign it to the next available agent in rotation
+Capacity routing: route to the agent with fewest open leads
+Office routing: UK leads → London office, US leads → New York office
+Lead transfer: moving a lead from one agent to another with history preserved
+Unassigned pool: leads with no agent, visible to TLs/OMs for manual pickup
+The deployment guide describes a pre-seeded DB with 100 clients and 18 agents across 3 offices — but in this Replit version, those seeded leads and that entire data model doesn't exist in the PHP backend at all.
+
+5. How each level should work vs does work
+Super Admin → Offices:
+Should create offices, assign an office manager to each, see cross-office lead totals and performance
+Currently: can create staff with office_manager role — that's it. No office entity.
+Super Admin → Lead distribution:
+Should be able to grab unassigned leads and push them to an office or specific agent, or configure auto-distribution rules
+Currently: the /admin/leads endpoint returns []
+Office Manager → Teams + Agents:
+Should see only their office, its teams, and agents within those teams; manage TLs, set team capacity, view team-level KPIs
+Currently: same access as super admin, no office scope
+Office Manager → Lead distribution:
+Should distribute leads from the office pool down to individual teams or agents within their office
+Currently: nothing
+Team Leader → Agents:
+Should see their team's agents, agent-level stats (leads assigned, leads contacted, conversion), manage agent capacity
+Currently: nothing
+Team Leader → Lead distribution:
+Should pick up leads from the team pool and assign them to specific agents, or configure a round-robin for the team
+Currently: nothing
+Agent → Leads:
+Should see only their assigned leads, work through lead pipeline (New → Contacted → Qualified → Deposited), add notes, update status, log calls
+Currently: nothing
+
+6. Main site ↔ CRM — completely disconnected
+The pharmacy (rx_users in pharmacy.db) and the CRM leads are two completely separate systems:
+When someone registers on GrandRX, nothing creates a CRM lead
+Pharmacy orders can't be attributed to a sales agent
+The grandrx_impersonate_lead feature in the frontend (lets admins act as a client) has no backend support
+KYC documents, crypto deposit addresses, wallet balances — all return empty arrays
+The withdrawal limits panel (wl-panel.js) searches /api/admin/users?search=… which returns []
+
+Summary of what needs to be built
+In priority order:
+DB schema — offices, teams tables + FKs on admin_users
+Offices + Teams API — full CRUD, manager/leader assignment
+Leads/Users API — core lead entity with status, stage, assignment
+Role-scoped filtering — every endpoint filters by the caller's role + scope
+Lead assignment + distribution — manual assign, transfer, bulk distribute, round-robin
+Lead pipeline — stages, notes, activity history
+Main site lead capture — pharmacy registration → CRM lead
+Agent impersonation — backend support for acting as a client
+Let me now propose these as follow-up tasks.
+3 actions
+Marked task #1 complete without validation
+Worked for 10 minutes
+Summarizing findings
+Summarizing findings
+The audit is complete. The late-arriving subagent result also confirms one useful detail I hadn't been able to extract from the minified React bundle: the frontend's bulk distribution endpoint is POST /api/admin/leads/assign-bulk with a payload of { lead_ids, assigned_office_id, assigned_team_id, assigned_agent_id }, and it uses a round-robin shuffle pattern (leads[i % agents.length]). That's exactly the contract the backend needs to implement.
+Three follow-up tasks are now queued for you to review:
+#2 — Build offices & teams (schema + CRUD + manager/leader assignment)
+#3 — Build leads & lead assignment (pipeline, notes, bulk distribute, role-scoped views)
+#4 — Lock down API access by role (agents shouldn't reach super admin endpoints)
+They're ordered by dependency: #2 needs to land before #3 can reference office_id/team_id on leads, and #4 is best done in parallel with or just after #3 once the lead-scoping logic is clear
+
+
+Dashboard audit
+How it works
+The dashboard doesn't have its own dedicated API endpoint. It's almost entirely a computed view — the React bundle fetches leads from /admin/leads, then derives all the KPIs client-side from that data. This means:
+Fix leads → the dashboard largely fixes itself.
+The KPI cards it renders:
+Total leads — leads.length
+First-Time Deposits (FTD) — leads.filter(l => l.stage === "Deposit").length
+Conversion rate — (ftd / total * 100).toFixed(1)%
+Online agents — from /admin/status
+Pending KYC — computed from leads with kyc-pending stage
+Failed deposits — leads.filter(l => l.stage === "Failed Deposit").length
+The leaderboard table (agents ranked by leads + FTD) and the per-agent progress bars are also computed client-side from the same leads payload.
+
+The three endpoints the dashboard does call directly
+Endpoint
+What it feeds
+Current state
+/admin/leads
+Every KPI card, leaderboard, funnel chart
+Stub → [] — all numbers are 0
+/admin/pending-counts
+The badge bar at the top (⏳ 0 withdrawals, 0 deposits, 0 KYC…)
+Hard-coded zeros — needs real DB queries
+/admin/status
+Online agents / online clients count
+Hard-coded 0 — needs session tracking
+
+
+What that means practically
+Right now the dashboard shows a row of zeroes. Once Task #3 (leads) is built, the KPI cards, leaderboard and funnel all come alive automatically because the client already knows how to compute them.
+The two pieces that need their own work independent of leads:
+/admin/pending-counts — needs to query the real tables: count pending withdrawal requests, pending deposit requests, pending KYC documents, pending signup requests. These are all stubs elsewhere too, so this becomes real when those tables are built.
+/admin/status — who's online. The backend would need to track last-seen timestamps on sessions and return who's been active in the last N minutes. Not complex, but it's a separate piece of work.
+
+Bottom line
+The dashboard isn't a separate task — it's the output of the other three tasks. Build offices/teams (#2), build leads (#3), lock down roles (#4) — and the dashboard populates. The only genuine extra work is wiring up pending-counts to real queries and optionally adding basic online-status tracking, both of which are small additions on top of the schema work already planned.

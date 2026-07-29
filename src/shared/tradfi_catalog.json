@@ -1,0 +1,15 @@
+[
+  {"id":"tradfi-aapl","asset":"Apple Inc.","ticker":"AAPL","category":"stock","icon":""},
+  {"id":"tradfi-msft","asset":"Microsoft Corp.","ticker":"MSFT","category":"stock","icon":""},
+  {"id":"tradfi-googl","asset":"Alphabet Inc.","ticker":"GOOGL","category":"stock","icon":""},
+  {"id":"tradfi-amzn","asset":"Amazon.com Inc.","ticker":"AMZN","category":"stock","icon":""},
+  {"id":"tradfi-meta","asset":"Meta Platforms","ticker":"META","category":"stock","icon":""},
+  {"id":"tradfi-tsla","asset":"Tesla Inc.","ticker":"TSLA","category":"stock","icon":""},
+  {"id":"tradfi-nvda","asset":"NVIDIA Corp.","ticker":"NVDA","category":"stock","icon":""},
+  {"id":"tradfi-gold","asset":"Gold","ticker":"XAU","category":"commodity","icon":""},
+  {"id":"tradfi-silver","asset":"Silver","ticker":"XAG","category":"commodity","icon":""},
+  {"id":"tradfi-oil","asset":"Crude Oil","ticker":"WTI","category":"commodity","icon":""},
+  {"id":"tradfi-eurusd","asset":"EUR/USD","ticker":"EURUSD","category":"forex","icon":""},
+  {"id":"tradfi-gbpusd","asset":"GBP/USD","ticker":"GBPUSD","category":"forex","icon":""},
+  {"id":"tradfi-usdjpy","asset":"USD/JPY","ticker":"USDJPY","category":"forex","icon":""}
+]

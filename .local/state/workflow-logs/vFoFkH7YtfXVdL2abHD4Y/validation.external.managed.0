@@ -1,0 +1,34 @@
+VERDICT: APPROVED_WITH_COMMENTS
+The change set largely implements the stated objective (withdrawals/balances UI and withdrawal API/schema paths removed), but it introduces a small user-facing state regression that should be cleaned up.
+
+Critical findings / analysis:
+- The Leads-related withdrawals/balances entry points were removed in SuperAdminPanel, OfficeManagerPanel, and AgentPanel as described, and backend `/admin/withdrawals` handling plus `crm_withdrawals` migration/seed creation were removed from `api/public/index.php`.
+- Non-blocking regression: both `activeSubTab` (Super Admin Leads) and `omTab` (Office Manager) are persisted in `sessionStorage`, but removed tab keys (`Withdrawals`, `Balances`, `withdrawals`) are no longer sanitized. Users with old stored values can land on an empty content state until they manually click another tab. This is a real UX break for returning sessions.
+- `adminApi` still exports withdrawal-specific client methods; this is not currently blocking since the UI entry points were removed, but it leaves dead client API surface that can cause confusion/future accidental calls.
+
+Security:
+- None observed (and SAST reported no findings).
+
+Next actions:
+1) Add tab-state normalization on mount for SuperAdmin and OfficeManager (fallback to a valid default when sessionStorage contains removed tab keys).
+2) Optionally remove/retire unused withdrawal API helpers/components from frontend code to keep the contract aligned and reduce dead paths.
+3) If task #2 is pursued later, ensure an explicit live DB migration drops `crm_withdrawals` where required (current diff only stops creating/seeding it).
+
+VERDICT: APPROVED_WITH_COMMENTS
+VERDICT: APPROVED_WITH_COMMENTS
+The change set largely implements the stated objective (withdrawals/balances UI and withdrawal API/schema paths removed), but it introduces a small user-facing state regression that should be cleaned up.
+
+Critical findings / analysis:
+- The Leads-related withdrawals/balances entry points were removed in SuperAdminPanel, OfficeManagerPanel, and AgentPanel as described, and backend `/admin/withdrawals` handling plus `crm_withdrawals` migration/seed creation were removed from `api/public/index.php`.
+- Non-blocking regression: both `activeSubTab` (Super Admin Leads) and `omTab` (Office Manager) are persisted in `sessionStorage`, but removed tab keys (`Withdrawals`, `Balances`, `withdrawals`) are no longer sanitized. Users with old stored values can land on an empty content state until they manually click another tab. This is a real UX break for returning sessions.
+- `adminApi` still exports withdrawal-specific client methods; this is not currently blocking since the UI entry points were removed, but it leaves dead client API surface that can cause confusion/future accidental calls.
+
+Security:
+- None observed (and SAST reported no findings).
+
+Next actions:
+1) Add tab-state normalization on mount for SuperAdmin and OfficeManager (fallback to a valid default when sessionStorage contains removed tab keys).
+2) Optionally remove/retire unused withdrawal API helpers/components from frontend code to keep the contract aligned and reduce dead paths.
+3) If task #2 is pursued later, ensure an explicit live DB migration drops `crm_withdrawals` where required (current diff only stops creating/seeding it).
+
+VERDICT: APPROVED_WITH_COMMENTS
